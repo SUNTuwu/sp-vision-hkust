@@ -11,6 +11,7 @@
 #include "io/camera.hpp"
 #include "io/cboard.hpp"
 #include "io/ros2/ros2.hpp"
+#include "io/ros2/ros2_subscribe.hpp"
 #include "io/usbcamera/usbcamera.hpp"
 #include "tasks/auto_aim/aimer.hpp"
 #include "tasks/auto_aim/shooter.hpp"
@@ -46,6 +47,7 @@ int main(int argc, char * argv[])
   auto config_path = cli.get<std::string>(0);
 
   io::ROS2 ros2;
+  io::ROS2Subscribe ros2_subscribe;
   io::CBoard cboard(config_path);
   io::Camera camera(config_path);
   io::USBCamera usbcam1("video0", config_path);
@@ -78,7 +80,7 @@ int main(int argc, char * argv[])
 
     auto armors = yolo.detect(img);
 
-    decider.get_invincible_armor(ros2.subscribe_enemy_status());
+    decider.get_invincible_armor(ros2_subscribe.subscribe_enemy_status());
 
     decider.armor_filter(armors);
 

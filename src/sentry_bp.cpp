@@ -6,10 +6,9 @@
 #include <thread>
 
 #include "io/camera.hpp"
-#include "io/cboard.hpp"
 #include "io/ros2/publish2nav.hpp"
 #include "io/ros2/ros2.hpp"
-#include "io/usbcamera/usbcamera.hpp"
+#include "io/sentry_serial_driver.hpp"
 #include "tasks/auto_aim/aimer.hpp"
 #include "tasks/auto_aim/shooter.hpp"
 #include "tasks/auto_aim/solver.hpp"
@@ -43,9 +42,8 @@ int main(int argc, char * argv[])
   auto config_path = cli.get<std::string>(0);
 
   io::ROS2 ros2;
-  io::CBoard cboard(config_path);
+  io::SentrySerialDriver sentry_driver(config_path);
   io::Camera camera(config_path);
-  io::Camera back_camera("configs/camera.yaml");
 
   auto_aim::YOLO yolo(config_path, false);
   auto_aim::Solver solver(config_path);
@@ -62,7 +60,7 @@ int main(int argc, char * argv[])
 
   while (!exiter.exit()) {
     camera.read(img, timestamp);
-    Eigen::Quaterniond q = cboard.imu_at(timestamp - 1ms);
+    Eigen::Quaterniond q = sentry_driver.imu_at(timestamp - 1ms);
     // recorder.record(img, q, timestamp);
 
     /// 自瞄核心逻辑
@@ -72,32 +70,24 @@ int main(int argc, char * argv[])
 
     auto armors = yolo.detect(img);
 
-    decider.get_invincible_armor(ros2.subscribe_enemy_status());
-
     decider.armor_filter(armors);
-
-    // decider.get_auto_aim_target(armors, ros2.subscribe_autoaim_target());
-
     decider.set_priority(armors);
 
     auto targets = tracker.track(armors, timestamp);
 
     io::Command command{false, false, 0, 0};
 
-    /// 全向感知逻辑
-    if (tracker.state() == "lost")
-      command = decider.decide(yolo, gimbal_pos, back_camera);
-    else
-      command = aimer.aim(targets, timestamp, cboard.bullet_speed, cboard.shoot_mode);
+    /// 最小移植：保留哨兵主链，去掉副相机和外部敌情依赖
+    if (tracker.state() != "lost")
+      command = aimer.aim(targets, timestamp, sentry_driver.bullet_speed());
 
     /// 发射逻辑
     command.shoot = shooter.shoot(command, aimer, targets, gimbal_pos);
 
-    cboard.send(command);
-
     /// ROS2通信
     Eigen::Vector4d target_info = decider.get_target_info(armors, targets);
 
+    sentry_driver.send(command);
     ros2.publish(target_info);
   }
   return 0;

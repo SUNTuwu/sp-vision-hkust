@@ -2,6 +2,7 @@
 #include <thread>
 
 #include "io/ros2/ros2.hpp"
+#include "io/ros2/ros2_subscribe.hpp"
 #include "tools/exiter.hpp"
 #include "tools/logger.hpp"
 
@@ -9,6 +10,7 @@ int main(int argc, char ** argv)
 {
   tools::Exiter exiter;
   io::ROS2 ros2;
+  io::ROS2Subscribe ros2_subscribe;
   rclcpp::Clock clock;
   auto string_publisher =
     ros2.create_publisher<sp_msgs::msg::EnemyStatusMsg>("temp_node", "enemy_status", 10);
@@ -27,7 +29,7 @@ int main(int argc, char ** argv)
     std::this_thread::sleep_for(std::chrono::microseconds(5));
 
     if (i % 3 == 0) {
-      auto x = ros2.subscribe_enemy_status();
+      auto x = ros2_subscribe.subscribe_enemy_status();
       // tools::logger()->info("invincible enemy ids size is{}", x.size());
     }
 

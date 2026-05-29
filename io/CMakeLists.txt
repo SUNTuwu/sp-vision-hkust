@@ -11,8 +11,11 @@ add_library(io STATIC
     usbcamera/usbcamera.cpp  
     camera.cpp
     cboard.cpp
+    ch343/crc.cpp
+    ch343/serial_driver.cpp
     dm_imu/dm_imu.cpp
     gimbal/gimbal.cpp
+    sentry_serial_driver.cpp
 )
 
 # hikrobot
@@ -44,16 +47,22 @@ find_package(std_msgs QUIET)
 find_package(rosidl_typesupport_cpp QUIET)
 find_package(sp_msgs QUIET)
 
-# 如果找不到 ROS 环境，则跳过 ROS 相关的部分
-if(NOT ament_cmake_FOUND OR NOT rclcpp_FOUND OR NOT std_msgs_FOUND OR NOT rosidl_typesupport_cpp_FOUND OR NOT sp_msgs_FOUND)
-    message(WARNING "ROS2 not found, skipping ROS2 specific code.")
+# 如果找不到基础 ROS 环境，则跳过 ROS 相关的部分
+if(NOT ament_cmake_FOUND OR NOT rclcpp_FOUND OR NOT std_msgs_FOUND OR NOT rosidl_typesupport_cpp_FOUND)
+    message(WARNING "Base ROS2 packages not found, skipping ROS2 specific code.")
 else()
-    message(STATUS "ROS2 environment found, compiling ROS2-related code.")
+    message(STATUS "Base ROS2 packages found, compiling publish ROS2 code.")
     
-    # 添加 ROS2 相关的文件
-    target_sources(io PRIVATE ros2/publish2nav.cpp ros2/ros2.cpp ros2/subscribe2nav.cpp)
+    # 发布链不依赖 sp_msgs
+    target_sources(io PRIVATE ros2/publish2nav.cpp ros2/ros2.cpp)
 
-    # 设置 ROS2 依赖
-    include_directories(${std_msgs_INCLUDE_DIRS})
-    ament_target_dependencies(io rclcpp std_msgs sp_msgs)
+    ament_target_dependencies(io rclcpp std_msgs)
+
+    if(sp_msgs_FOUND)
+      message(STATUS "sp_msgs found, compiling subscribe ROS2 code.")
+      target_sources(io PRIVATE ros2/subscribe2nav.cpp ros2/ros2_subscribe.cpp)
+      ament_target_dependencies(io sp_msgs)
+    else()
+      message(STATUS "sp_msgs not found, skipping subscribe ROS2 code.")
+    endif()
 endif()

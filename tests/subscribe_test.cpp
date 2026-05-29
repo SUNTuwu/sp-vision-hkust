@@ -1,14 +1,14 @@
 #include <rclcpp/rclcpp.hpp>
 #include <thread>
 
-#include "io/ros2/ros2.hpp"
+#include "io/ros2/ros2_subscribe.hpp"
 #include "tools/exiter.hpp"
 #include "tools/logger.hpp"
 
 int main(int argc, char ** argv)
 {
   tools::Exiter exiter;
-  io::ROS2 ros2;
+  io::ROS2Subscribe ros2;
 
   int i = 0;
   while (!exiter.exit()) {
