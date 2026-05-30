@@ -30,6 +30,26 @@ std::vector<cv::Point3f> centers_3d(const cv::Size & pattern_size, const float c
   return centers_3d;
 }
 
+bool find_chessboard_corners(
+  const cv::Mat & img, const cv::Size & pattern_size, std::vector<cv::Point2f> & corners)
+{
+  cv::Mat gray;
+  if (img.channels() == 3)
+    cv::cvtColor(img, gray, cv::COLOR_BGR2GRAY);
+  else
+    gray = img;
+
+  auto flags = cv::CALIB_CB_ADAPTIVE_THRESH | cv::CALIB_CB_NORMALIZE_IMAGE |
+               cv::CALIB_CB_FAST_CHECK;
+  auto success = cv::findChessboardCorners(gray, pattern_size, corners, flags);
+  if (!success) return false;
+
+  cv::cornerSubPix(
+    gray, corners, cv::Size(11, 11), cv::Size(-1, -1),
+    cv::TermCriteria(cv::TermCriteria::EPS + cv::TermCriteria::COUNT, 30, 0.1));
+  return true;
+}
+
 Eigen::Quaterniond read_q(const std::string & q_path)
 {
   std::ifstream q_file(q_path);
@@ -78,9 +98,9 @@ void load(
     tools::draw_text(drawing, fmt::format("pitch {:.2f}", ypr[1]), {40, 80}, {0, 0, 255});
     tools::draw_text(drawing, fmt::format("roll  {:.2f}", ypr[2]), {40, 120}, {0, 0, 255});
 
-    // 识别标定板
+    // 识别棋盘格角点
     std::vector<cv::Point2f> centers_2d;
-    auto success = cv::findCirclesGrid(img, pattern_size, centers_2d);  // 默认是对称圆点图案
+    auto success = find_chessboard_corners(img, pattern_size, centers_2d);
 
     // 显示识别结果
     cv::drawChessboardCorners(drawing, pattern_size, centers_2d, success);
