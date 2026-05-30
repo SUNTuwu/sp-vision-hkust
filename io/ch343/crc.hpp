@@ -2,12 +2,22 @@
 
 #include <cstdint>
 
-namespace awakening::ch343::crc16 {
+namespace crc16
+{
+/**
+  * @brief CRC16 Verify function
+  * @param[in] pchMessage : Data to Verify,
+  * @param[in] dwLength : Stream length = Data + checksum
+  * @return : True or False (CRC Verify Result)
+  */
+uint32_t Verify_CRC16_Check_Sum(const uint8_t * pchMessage, uint32_t dwLength);
 
-// Return non-zero when CRC16 check succeeds.
-uint32_t verify_crc16_check_sum(const uint8_t* message, uint32_t length) noexcept;
+/**
+  * @brief Append CRC16 value to the end of the buffer
+  * @param[in] pchMessage : Data to Verify,
+  * @param[in] dwLength : Stream length = Data + checksum
+  * @return none
+  */
+void Append_CRC16_Check_Sum(uint8_t * pchMessage, uint32_t dwLength);
 
-// Append CRC16 to the last two bytes of the buffer.
-void append_crc16_check_sum(uint8_t* message, uint32_t length) noexcept;
-
-} // namespace awakening::ch343::crc16
+}  // namespace crc16

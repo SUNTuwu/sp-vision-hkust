@@ -76,9 +76,10 @@ int main(int argc, char * argv[])
     auto targets = tracker.track(armors, timestamp);
 
     io::Command command{false, false, 0, 0};
+    const bool has_target = tracker.state() != "lost";
 
     /// 最小移植：保留哨兵主链，去掉副相机和外部敌情依赖
-    if (tracker.state() != "lost")
+    if (has_target)
       command = aimer.aim(targets, timestamp, sentry_driver.bullet_speed());
 
     /// 发射逻辑
@@ -87,7 +88,7 @@ int main(int argc, char * argv[])
     /// ROS2通信
     Eigen::Vector4d target_info = decider.get_target_info(armors, targets);
 
-    sentry_driver.send(command);
+    sentry_driver.send(command, has_target);
     ros2.publish(target_info);
   }
   return 0;
