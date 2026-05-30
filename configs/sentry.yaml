@@ -92,6 +92,9 @@ auto_fire: true # 是否由自瞄控制射击
 #####-----decider参数-----#####
 mode: 1
 
+#####-----sentry主目标参数-----#####
+main_yaw_threshold: 0.5 # rad，超过该阈值才切换main_yaw_target
+
 #####-----工业相机标定参数-----#####
 R_gimbal2imubody: [1, 0, 0, 0, 1, 0, 0, 0, 1]
 

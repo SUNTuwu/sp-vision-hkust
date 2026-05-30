@@ -112,6 +112,10 @@ private:
 
   std::string serial_device_name_;
   uint32_t baudrate_ = 2000000;
+  double main_yaw_threshold_ = 0.5;
+  double first_target_yaw_ = 0.0;
+  double main_yaw_target_ = 0.0;
+  bool has_first_target_ = false;
 };
 }  // namespace io
 

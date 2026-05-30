@@ -1,6 +1,7 @@
 #include "sentry_serial_driver.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <thread>
 
 #include "io/ch343/crc.hpp"
@@ -114,6 +115,7 @@ SentrySerialDriver::SentrySerialDriver(const std::string & config_path)
 {
   tools::logger()->info("[SentrySerialDriver] ctor enter, config_path={}", config_path);
   auto yaml = tools::load(config_path);
+  main_yaw_threshold_ = yaml["main_yaw_threshold"] ? yaml["main_yaw_threshold"].as<double>() : 0.5;
 
   if (yaml["serial_driver_port"]) {
     serial_device_name_ = yaml["serial_driver_port"].as<std::string>();
@@ -197,7 +199,27 @@ void SentrySerialDriver::send(const Command & command, bool has_target)
   packet.header.protocolID = SENTRY_GIMBAL_CMD;
   packet.target_pitch = static_cast<float>(command.pitch);
   packet.target_yaw = static_cast<float>(command.yaw);
-  packet.main_yaw_target = 0.0f;
+  const double current_target_yaw = command.yaw;
+  if (has_target) {
+    if (!has_first_target_) {
+      first_target_yaw_ = current_target_yaw;
+      main_yaw_target_ = current_target_yaw;
+      has_first_target_ = true;
+    } else {
+      const double diff = current_target_yaw - first_target_yaw_;
+      const double max_yaw_diff = std::atan2(std::sin(diff), std::cos(diff));
+
+      // 目标偏航跨过阈值后，主偏航才切换到新的离散目标。
+      if (std::abs(max_yaw_diff) > main_yaw_threshold_) {
+        main_yaw_target_ = current_target_yaw;
+        first_target_yaw_ = current_target_yaw;
+      }
+    }
+  } else {
+    has_first_target_ = false;
+    main_yaw_target_ = 0.0;
+  }
+  packet.main_yaw_target = static_cast<float>(main_yaw_target_);
   // Sentry lower machine protocol: 0 = no target, 1 = follow, 2 = shoot.
   packet.shoot_mode = command.shoot ? 2 : (has_target ? 1 : 0);
   packet.shoot_freq = 20;
@@ -218,7 +240,7 @@ void SentrySerialDriver::send(const Command & command, bool has_target)
     const float target_1 = packet.target[1];
     const bool is_holding = packet.is_holding;
     tools::logger()->info(
-      "\033[034m[SentrySerialDriver] SentryGimbalCommand "
+      "\033[032m[SentrySerialDriver] SentryGimbalCommand "
       "yaw={:.4f} pitch={:.4f} main_yaw={:.4f} shoot_mode={} shoot_freq={} "
       "target_id={} target=({:.4f}, {:.4f}) is_holding={}\033[0m",
       target_yaw, target_pitch, main_yaw_target, shoot_mode, shoot_freq, target_id, target_0,
@@ -393,8 +415,8 @@ void SentrySerialDriver::classify(const std::vector<uint8_t> & frame)
   }
 
   rx_unknown_frames_++;
-  tools::logger()->warn(
-    "[SentrySerialDriver] unknown protocol id=0x{:02x}, frame_size={}", protocol_id, frame.size());
+  // tools::logger()->warn(
+    // "[SentrySerialDriver] unknown protocol id=0x{:02x}, frame_size={}", protocol_id, frame.size());
 }
 
 void SentrySerialDriver::handle_sentry_gimbal_msg(const SentryGimbalMsg & packet)
