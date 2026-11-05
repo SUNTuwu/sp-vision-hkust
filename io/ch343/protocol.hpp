@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <variant>
 #include <vector>
@@ -266,6 +267,8 @@ struct SentryGimbalCommand {
   float target_pitch;
   float target_yaw;
   float main_yaw_target;
+  // NaN means no navigation override, matching the current sentry publisher.
+  float forced_main_yaw_target = std::numeric_limits<float>::quiet_NaN();
   uint8_t shoot_mode;
   uint8_t shoot_freq;
   uint8_t target_id;

@@ -194,7 +194,7 @@ Eigen::Quaterniond SentrySerialDriver::imu_at(std::chrono::steady_clock::time_po
 
 void SentrySerialDriver::send(const Command & command, bool has_target)
 {
-  SentryGimbalCommand packet;
+  SentryGimbalCommand packet{};
   packet.header.dataLen = sizeof(SentryGimbalCommand) - sizeof(Header) - 2;
   packet.header.protocolID = SENTRY_GIMBAL_CMD;
   packet.target_pitch = static_cast<float>(command.pitch);

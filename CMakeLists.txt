@@ -12,7 +12,7 @@ find_package(Eigen3 REQUIRED)
 find_package(spdlog REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(nlohmann_json REQUIRED)
-set(OpenVINO_DIR "/opt/intel/openvino_2024.6.0/runtime/cmake/")
+set(OpenVINO_DIR "/opt/intel/openvino_2024.6.0/runtime/cmake/" CACHE PATH "OpenVINO CMake package directory")
 find_package(OpenVINO REQUIRED)
 
 include_directories(${EIGEN3_INCLUDE_DIR})
@@ -138,3 +138,9 @@ if(ament_cmake_FOUND AND rclcpp_FOUND AND std_msgs_FOUND AND rosidl_typesupport_
 else()
     message(STATUS "sp_msgs not found, skipping subscribe-enabled sentry targets.")
 endif()
+
+# Wire-layout regression test; does not open a serial port or camera.
+enable_testing()
+add_executable(sentry_protocol_test tests/sentry_protocol_test.cpp io/ch343/crc.cpp)
+target_compile_options(sentry_protocol_test PRIVATE -UNDEBUG)
+add_test(NAME sentry_protocol COMMAND sentry_protocol_test)
