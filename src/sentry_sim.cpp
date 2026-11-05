@@ -12,6 +12,7 @@
 #include <geometry_msgs/msg/quaternion_stamped.hpp>
 #include "io/sim_attitude.hpp"
 #include "tasks/auto_aim/detector.hpp"
+#include "tasks/auto_aim/yolo.hpp"
 #include "tasks/auto_aim/solver.hpp"
 #include "tasks/auto_aim/tracker.hpp"
 #include "tasks/auto_aim/aimer.hpp"
@@ -33,7 +34,11 @@ class SimVision : public rclcpp::Node {
     if (!get_parameter("use_sim_time").as_bool()) throw std::runtime_error("Simulation frontend requires use_sim_time=true");
     config_=declare_parameter<std::string>("config", "configs/sentry_sim.yaml");
     speed_=declare_parameter<double>("bullet_speed",24.0);
-    detector_=std::make_unique<auto_aim::Detector>(config_,false);
+    detector_name_=declare_parameter<std::string>("detector", "traditional");
+    if(detector_name_=="traditional") detector_=std::make_unique<auto_aim::Detector>(config_,false);
+    else if(detector_name_=="yolo") yolo_=std::make_unique<auto_aim::YOLO>(config_,false);
+    else throw std::runtime_error("detector must be traditional or yolo");
+    RCLCPP_INFO(get_logger(), "Detector backend: %s", detector_name_.c_str());
     solver_=std::make_unique<auto_aim::Solver>(config_);
     reset_tracker();
     imu_group_=create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
@@ -89,7 +94,7 @@ class SimVision : public rclcpp::Node {
       attitude_pub_->publish(barrel_attitude);
       cv::Mat raw(msg->height,msg->width,CV_8UC1,const_cast<uint8_t*>(msg->data.data()),msg->step),image;
       cv::cvtColor(raw,image,cv::COLOR_BayerRGGB2BGR);
-      auto armors=detector_->detect(image);
+      auto armors=yolo_ ? yolo_->detect(image) : detector_->detect(image);
       for(auto & a:armors) a.priority=auto_aim::ArmorPriority::first;
       auto targets=tracker_->track(armors,algorithm_time(ns));
       io::Command cmd{false,false,0,0};
@@ -110,7 +115,7 @@ class SimVision : public rclcpp::Node {
           cv::circle(image,a.points[i],3,{255,0,255},-1);
           cv::putText(image,std::to_string(i),a.points[i]+cv::Point2f(4,-4),cv::FONT_HERSHEY_SIMPLEX,.5,{255,0,255},1);
         }
-        cv::putText(image,"TEST-RV / "+tracker_->state()+" / "+std::to_string(armors.size()),{20,35},cv::FONT_HERSHEY_SIMPLEX,.8,{0,255,0},2);
+        cv::putText(image,"TEST-RV / "+detector_name_+" / "+tracker_->state()+" / "+std::to_string(armors.size()),{20,35},cv::FONT_HERSHEY_SIMPLEX,.8,{0,255,0},2);
         sensor_msgs::msg::CompressedImage drawn;drawn.header.stamp=msg->header.stamp;drawn.header.frame_id="camera_optical_frame";drawn.format="bgr8; jpeg compressed bgr8";
         cv::imencode(".jpg",image,drawn.data,{cv::IMWRITE_JPEG_QUALITY,85});drawer_->publish(drawn);last_draw_=ns;
       }
@@ -121,6 +126,7 @@ class SimVision : public rclcpp::Node {
   rclcpp::CallbackGroup::SharedPtr imu_group_;
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;
   rclcpp::Publisher<geometry_msgs::msg::QuaternionStamped>::SharedPtr attitude_pub_;
+  std::unique_ptr<auto_aim::YOLO> yolo_;std::string detector_name_;
   std::string config_;double speed_;int64_t last_stamp_=-1,last_draw_=0;bool active_=false;
   TimePoint last_arrival_;
   tf2_ros::Buffer buffer_;tf2_ros::TransformListener listener_;
