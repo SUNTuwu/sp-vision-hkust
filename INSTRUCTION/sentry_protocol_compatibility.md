@@ -46,3 +46,29 @@ are not overwritten. Exposure timestamps and prediction use simulation time.
 The optional Aimer processing-time/muzzle arguments preserve original defaults
 for existing hardware callers. `sim_aimer_test` checks time-origin invariance and
 noncoaxial muzzle translation; run it after generating the simulation config.
+
+## Main-yaw IMU attitude integration
+
+The canonical tunnel URDF contains `main_gimbal_imu_link`, fixed to
+`main_gimbal_link`; `main_imu_xyz` and `main_imu_rpy` are independent installation
+parameters (default zero, metres/radians). SensorManager publishes
+`/sim/main_gimbal/imu` at 500 Hz simulation time, with SI acceleration and an
+ideal simulated AHRS orientation. This is separate from the Livox g-unit streams.
+
+TEST-RV interpolates this quaternion at the image exposure stamp, removes the
+IMU mounting rotation, and composes the actual small yaw AND pitch encoder TF
+from the canonical URDF. `/test_rv/barrel_attitude` exposes the resulting barrel
+orientation in `sim_world` with the same exposure stamp. The solver uses
+gravity-aligned axes; aim commands are transformed back into the motor mounting
+frame, including the reachability and firing-alignment checks. Missing/stale IMU
+or TF produces idle commands. IMU callbacks run separately from image processing.
+
+This change does not implement AHRS estimation/noise or compensate translation
+of the moving main-gimbal origin in the outpost tracker. It is not a moving-shot
+accuracy acceptance. The original RV backend is not converted to this new input.
+
+Validation: tilted-gravity sensor and lifecycle tests (9 passed); protocol,
+ballistics and attitude CTests (3 passed). Live 12-second observer received 5149
+IMU messages (~499.7 Hz simulation time) and matched 254 barrel poses against
+IMU plus encoder TF, maximum angular difference 2.1e-14 degrees. This verifies
+composition, not independent physical calibration or hit rate.
