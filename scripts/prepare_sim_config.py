@@ -15,7 +15,7 @@ config.update(camera_matrix=[float(v) for v in info.k],distort_coeffs=([float(v)
     image_width=info.width,image_height=info.height,
     R_camera2gimbal=[1,0,0,0,1,0,0,0,1],t_camera2gimbal=[0,0,0],
     R_gimbal2imubody=[1,0,0,0,1,0,0,0,1],yaw_offset=0,pitch_offset=0,
-    enemy_color='red',threshold=18.,use_roi=False)
+    enemy_color='red',threshold=18.,use_roi=False,yolo_name='yolov8')
 # Dynamic TF supplies camera extrinsics in the node; offsets above are placeholders.
 path=pathlib.Path(sys.argv[1]);path.parent.mkdir(parents=True,exist_ok=True)
 path.write_text(yaml.safe_dump(config,sort_keys=False));print('Camera calibration:',info.width,info.height,'->',path)
