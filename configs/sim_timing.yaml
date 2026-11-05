@@ -1,0 +1,7 @@
+# Additional delay AFTER the current simulation time, in simulation seconds.
+# Image acquisition -> now is already compensated from /clock and image.header.stamp.
+# Do not copy hardware camera/processing delays here or count image age twice.
+# Keep zero unless a remaining command-to-shot delay has been measured in sim.
+# Both traditional and YOLOv8 startup scripts load this file; restart vision to apply.
+high_speed_delay_time: 0.0
+low_speed_delay_time: 0.0

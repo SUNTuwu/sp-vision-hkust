@@ -1,8 +1,15 @@
 """Use live camera calibration; never reuse hardware intrinsics in simulation."""
-import sys,time,pathlib,yaml,rclpy
+import sys,time,pathlib,yaml,rclpy,math
 from sensor_msgs.msg import CameraInfo
 from rclpy.qos import qos_profile_sensor_data
 root=pathlib.Path(__file__).resolve().parents[1]
+config=yaml.safe_load((root/'configs/sentry.yaml').read_text())
+# Image age already uses ROS simulation time in sentry_sim; only add future delay.
+timing=yaml.safe_load((root/'configs/sim_timing.yaml').read_text())
+for key in ('high_speed_delay_time','low_speed_delay_time'):
+    value=float(timing[key])
+    if not math.isfinite(value) or value<0:raise ValueError(f'{key} must be finite and nonnegative')
+    config[key]=value
 rclpy.init();node=rclpy.create_node('sp_vision_camera_calibration');received=[]
 node.create_subscription(CameraInfo,'/camera/camera_info',received.append,qos_profile_sensor_data)
 deadline=time.monotonic()+30
@@ -10,7 +17,6 @@ while not received and time.monotonic()<deadline:rclpy.spin_once(node,timeout_se
 if not received:raise SystemExit('No /camera/camera_info; start simulation first')
 info=received[-1]
 assert info.k[0]>0 and info.width>0 and info.height>0
-config=yaml.safe_load((root/'configs/sentry.yaml').read_text())
 config.update(camera_matrix=[float(v) for v in info.k],distort_coeffs=([float(v) for v in info.d]+[0.]*5)[:5],
     image_width=info.width,image_height=info.height,
     R_camera2gimbal=[1,0,0,0,1,0,0,0,1],t_camera2gimbal=[0,0,0],
