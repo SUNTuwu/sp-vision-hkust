@@ -17,6 +17,7 @@ namespace auto_aim
 class Tracker
 {
 public:
+  void set_enemy_color(Color color) { enemy_color_ = color; }
   Tracker(const std::string & config_path, Solver & solver);
 
   std::string state() const;

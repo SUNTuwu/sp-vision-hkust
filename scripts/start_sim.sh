@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 set -eo pipefail
 ROOT="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)"
-SIM_DEV_ROOT="${SIM_DEV_ROOT:-$(dirname "$ROOT")}"; export SIM_DEV_ROOT
-source "$SIM_DEV_ROOT/RM2027-sentry-ws/install/setup.bash"
+source "${ROS_SETUP:-/opt/ros/jazzy/setup.bash}"
+source "${SP_SIM_SETUP:?Set SP_SIM_SETUP to the configured simulator local setup}"
 export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-174}" ROS_LOCALHOST_ONLY=1 OPENBLAS_NUM_THREADS=1
-[[ -x "$ROOT/build/sentry_sim" ]] || { echo 'Build TEST-RV sentry_sim first' >&2; exit 1; }
+[[ -x "$ROOT/build/sentry_sim" ]] || { echo 'Build sp_vision sentry_sim first' >&2; exit 1; }
 cd "$ROOT"
-python3 scripts/prepare_sim_config.py build/sentry_sim.yaml
-exec ros2 launch scripts/sim.launch.py "$@"
+STATE_DIR="${SP_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/sp_vision/domain-${ROS_DOMAIN_ID}}"
+mkdir -p "$STATE_DIR"
+SIM_CONFIG="$STATE_DIR/sentry_sim.yaml"
+python3 scripts/prepare_sim_config.py "$SIM_CONFIG"
+exec ros2 launch scripts/sim.launch.py config:="$SIM_CONFIG" "$@"

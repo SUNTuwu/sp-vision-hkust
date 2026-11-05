@@ -3,7 +3,7 @@ import sys,time,pathlib,yaml,rclpy
 from sensor_msgs.msg import CameraInfo
 from rclpy.qos import qos_profile_sensor_data
 root=pathlib.Path(__file__).resolve().parents[1]
-rclpy.init();node=rclpy.create_node('test_rv_camera_calibration');received=[]
+rclpy.init();node=rclpy.create_node('sp_vision_camera_calibration');received=[]
 node.create_subscription(CameraInfo,'/camera/camera_info',received.append,qos_profile_sensor_data)
 deadline=time.monotonic()+30
 while not received and time.monotonic()<deadline:rclpy.spin_once(node,timeout_sec=.2)

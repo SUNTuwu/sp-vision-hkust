@@ -9,6 +9,7 @@
 #include <limits>
 #include <mutex>
 #include <sensor_msgs/msg/imu.hpp>
+#include <std_msgs/msg/u_int8.hpp>
 #include <geometry_msgs/msg/quaternion_stamped.hpp>
 #include "io/sim_attitude.hpp"
 #include "tasks/auto_aim/detector.hpp"
@@ -30,7 +31,7 @@ static Eigen::Vector3d position(const geometry_msgs::msg::Transform & t) {
 }
 class SimVision : public rclcpp::Node {
  public:
-  SimVision() : Node("test_rv_sim"), buffer_(get_clock()), listener_(buffer_) {
+  SimVision() : Node("sp_vision_sim"), buffer_(get_clock()), listener_(buffer_) {
     if (!get_parameter("use_sim_time").as_bool()) throw std::runtime_error("Simulation frontend requires use_sim_time=true");
     config_=declare_parameter<std::string>("config", "configs/sentry_sim.yaml");
     speed_=declare_parameter<double>("bullet_speed",24.0);
@@ -41,6 +42,12 @@ class SimVision : public rclcpp::Node {
     RCLCPP_INFO(get_logger(), "Detector backend: %s", detector_name_.c_str());
     solver_=std::make_unique<auto_aim::Solver>(config_);
     reset_tracker();
+    color_sub_=create_subscription<std_msgs::msg::UInt8>("/sim/enemy_color",rclcpp::QoS(1).reliable().transient_local(),
+      [this](std_msgs::msg::UInt8::ConstSharedPtr msg) {
+        if(msg->data>1 || msg->data==enemy_color_) return;
+        enemy_color_=msg->data;reset_tracker();
+        RCLCPP_INFO(get_logger(), "Enemy color: %s", enemy_color_==0 ? "red" : "blue");
+      });
     imu_group_=create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
     rclcpp::SubscriptionOptions imu_options;imu_options.callback_group=imu_group_;
     imu_sub_=create_subscription<sensor_msgs::msg::Imu>("/sim/main_gimbal/imu",rclcpp::SensorDataQoS().keep_last(512),
@@ -49,7 +56,7 @@ class SimVision : public rclcpp::Node {
         std::lock_guard<std::mutex> lock(imu_mutex_);
         auto q=m->orientation;imu_history_.push(rclcpp::Time(m->header.stamp).nanoseconds(),Eigen::Quaterniond(q.w,q.x,q.y,q.z));
       },imu_options);
-    attitude_pub_=create_publisher<geometry_msgs::msg::QuaternionStamped>("/test_rv/barrel_attitude",10);
+    attitude_pub_=create_publisher<geometry_msgs::msg::QuaternionStamped>("/sp_vision/barrel_attitude",10);
     pub_=create_publisher<Command>("/serial_driver/sentry_gimbal_command",10);
     drawer_=create_publisher<sensor_msgs::msg::CompressedImage>("/armor_detector/armor_final/compressed",rclcpp::SensorDataQoS().keep_last(1));
     sub_=create_subscription<shm_msgs::msg::Image2m>("/camera/image_raw",rclcpp::SensorDataQoS().keep_last(1),[this](shm_msgs::msg::Image2m::ConstSharedPtr msg){receive(msg);});
@@ -60,6 +67,7 @@ class SimVision : public rclcpp::Node {
  private:
   void reset_tracker() {
     tracker_=std::make_unique<auto_aim::Tracker>(config_,*solver_);
+    tracker_->set_enemy_color(enemy_color_==0 ? auto_aim::Color::red : auto_aim::Color::blue);
     aimer_=std::make_unique<auto_aim::Aimer>(config_);
     shooter_=std::make_unique<auto_aim::Shooter>(config_);
   }
@@ -115,13 +123,15 @@ class SimVision : public rclcpp::Node {
           cv::circle(image,a.points[i],3,{255,0,255},-1);
           cv::putText(image,std::to_string(i),a.points[i]+cv::Point2f(4,-4),cv::FONT_HERSHEY_SIMPLEX,.5,{255,0,255},1);
         }
-        cv::putText(image,"TEST-RV / "+detector_name_+" / "+tracker_->state()+" / "+std::to_string(armors.size()),{20,35},cv::FONT_HERSHEY_SIMPLEX,.8,{0,255,0},2);
+        cv::putText(image,"sp_vision / "+detector_name_+" / "+tracker_->state()+" / "+std::to_string(armors.size()),{20,35},cv::FONT_HERSHEY_SIMPLEX,.8,{0,255,0},2);
         sensor_msgs::msg::CompressedImage drawn;drawn.header.stamp=msg->header.stamp;drawn.header.frame_id="camera_optical_frame";drawn.format="bgr8; jpeg compressed bgr8";
         cv::imencode(".jpg",image,drawn.data,{cv::IMWRITE_JPEG_QUALITY,85});drawer_->publish(drawn);last_draw_=ns;
       }
       RCLCPP_INFO_THROTTLE(get_logger(),*get_clock(),2000,"armors=%zu targets=%zu state=%s shoot_mode=%u stamp=%.3f",armors.size(),targets.size(),tracker_->state().c_str(),out.shoot_mode,stamp.seconds());
     } catch(const std::exception & e) { idle();RCLCPP_WARN_THROTTLE(get_logger(),*get_clock(),2000,"Frame skipped: %s",e.what()); }
   }
+  uint8_t enemy_color_=0;
+  rclcpp::Subscription<std_msgs::msg::UInt8>::SharedPtr color_sub_;
   io::AttitudeHistory imu_history_;std::mutex imu_mutex_;
   rclcpp::CallbackGroup::SharedPtr imu_group_;
   rclcpp::Subscription<sensor_msgs::msg::Imu>::SharedPtr imu_sub_;

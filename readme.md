@@ -1,3 +1,11 @@
+# sp_vision
+
+This checkout was forked from SP (previous local name: TEST-RV).
+The ROS simulation frontend is `src/sentry_sim.cpp`. Application-managed entrypoints
+are `/home/enterprize/sim_dev/scripts/start_vision_sp` (traditional) and
+`start_vision_sp_yolo` (YOLOv8). Use the sentry application manager to avoid multiple
+control publishers. Simulation attitude feedback is `/sp_vision/barrel_attitude`.
+
 # 同济大学SuperPower战队25赛季自瞄算法开源
 
 ## 本项目亮点
@@ -349,3 +357,9 @@ DPS = 单位时间射击窗口占比 \times 射频 \times 单发子弹伤害
 
 ## Star History
 [![Star History Chart](https://api.star-history.com/svg?repos=TongjiSuperPower/sp_vision_25&type=Date)](https://www.star-history.com/#TongjiSuperPower/sp_vision_25&Date)
+
+The application manager supplies `SP_SIM_SETUP` and `SP_ROBOT_XACRO` from its
+external configuration. `/sim/enemy_color` is reliable/transient-local UInt8:
+0 red, 1 blue. Changing it resets the tracker before processing the new color.
+
+Generated simulator calibration is isolated at `${XDG_STATE_HOME:-$HOME/.local/state}/sp_vision/domain-${ROS_DOMAIN_ID}/sentry_sim.yaml`; `SP_STATE_DIR` overrides this directory.
