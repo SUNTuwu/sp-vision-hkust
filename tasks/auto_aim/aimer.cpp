@@ -31,7 +31,8 @@ Aimer::Aimer(const std::string & config_path)
 
 io::Command Aimer::aim(
   std::list<Target> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
-  bool to_now)
+  bool to_now, std::optional<std::chrono::steady_clock::time_point> processing_time,
+  const Eigen::Vector3d & muzzle)
 {
   if (targets.empty()) return {false, false, 0, 0};
   auto target = targets.front();
@@ -46,7 +47,7 @@ io::Command Aimer::aim(
   auto future = timestamp;
   if (to_now) {
     double dt;
-    dt = tools::delta_time(std::chrono::steady_clock::now(), timestamp) + delay_time;
+    dt = tools::delta_time(processing_time.value_or(std::chrono::steady_clock::now()), timestamp) + delay_time;
     future += std::chrono::microseconds(int(dt * 1e6));
     target.predict(future);
   }
@@ -65,7 +66,7 @@ io::Command Aimer::aim(
     return {false, false, 0, 0};
   }
 
-  Eigen::Vector3d xyz0 = aim_point0.xyza.head(3);
+  Eigen::Vector3d xyz0 = aim_point0.xyza.head(3) - muzzle;
   auto d0 = std::sqrt(xyz0[0] * xyz0[0] + xyz0[1] * xyz0[1]);
   tools::Trajectory trajectory0(bullet_speed, d0, xyz0[2]);
   if (trajectory0.unsolvable) {
@@ -94,7 +95,7 @@ io::Command Aimer::aim(
     }
 
     // 计算新弹道
-    Eigen::Vector3d xyz = aim_point.xyza.head(3);
+    Eigen::Vector3d xyz = aim_point.xyza.head(3) - muzzle;
     double d = std::sqrt(xyz.x() * xyz.x() + xyz.y() * xyz.y());
     current_traj = tools::Trajectory(bullet_speed, d, xyz.z());
 
@@ -116,7 +117,7 @@ io::Command Aimer::aim(
   }
 
   // 计算最终角度
-  Eigen::Vector3d final_xyz = debug_aim_point.xyza.head(3);
+  Eigen::Vector3d final_xyz = debug_aim_point.xyza.head(3) - muzzle;
   double yaw = std::atan2(final_xyz.y(), final_xyz.x()) + yaw_offset_;
   double pitch = -(current_traj.pitch + pitch_offset_);  //世界坐标系下pitch向上为负
   return {true, false, yaw, pitch};

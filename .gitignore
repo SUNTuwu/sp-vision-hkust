@@ -15,3 +15,6 @@ records_24/
 records_25/
 
 ANALYSIS_dir/
+# Headless detector diagnostics and Python launcher bytecode
+patterns/
+__pycache__/

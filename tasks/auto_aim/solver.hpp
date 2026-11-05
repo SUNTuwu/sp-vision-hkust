@@ -18,6 +18,10 @@ public:
 
   void set_R_gimbal2world(const Eigen::Quaterniond & q);
 
+  // For timestamped external calibration (e.g. a ROS TF camera pose).
+  void set_camera_extrinsics(const Eigen::Matrix3d & rotation, const Eigen::Vector3d & translation) {
+    R_camera2gimbal_ = rotation; t_camera2gimbal_ = translation;
+  }
   void solve(Armor & armor) const;
 
   std::vector<cv::Point2f> reproject_armor(

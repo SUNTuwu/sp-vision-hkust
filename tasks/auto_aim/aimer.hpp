@@ -25,7 +25,9 @@ public:
   explicit Aimer(const std::string & config_path);
   io::Command aim(
     std::list<Target> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
-    bool to_now = true);
+    bool to_now = true,
+    std::optional<std::chrono::steady_clock::time_point> processing_time = std::nullopt,
+    const Eigen::Vector3d & muzzle = Eigen::Vector3d::Zero());
 
   io::Command aim(
     std::list<Target> targets, std::chrono::steady_clock::time_point timestamp, double bullet_speed,
