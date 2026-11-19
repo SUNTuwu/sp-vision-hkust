@@ -34,7 +34,7 @@ io::Command Aimer::aim(
   double yaw, pitch;
 
   bool angle_changed =
-    std::abs(last_yaw_ - yaw) > 5 / 57.3 || std::abs(last_pitch_ - pitch) > 5 / 57.3;
+    std::abs(last_yaw_ - yaw) > 15 / 57.3 || std::abs(last_pitch_ - pitch) > 15 / 57.3;
   if (get_send_angle(target, future, bullet_speed, to_now, yaw, pitch)) {
     command.yaw = yaw;
     command.pitch = -pitch;  //世界坐标系下的pitch向上为负
@@ -42,7 +42,7 @@ io::Command Aimer::aim(
       switch_fanblade_ = true;
       mistake_count_ = 0;
       command.control = true;
-    } else if (std::abs(last_yaw_ - yaw) > 5 / 57.3 || std::abs(last_pitch_ - pitch) > 5 / 57.3) {
+    } else if (std::abs(last_yaw_ - yaw) > 15 / 57.3 || std::abs(last_pitch_ - pitch) > 15 / 57.3) {
       switch_fanblade_ = true;
       mistake_count_++;
       command.control = false;
@@ -87,7 +87,7 @@ auto_aim::Plan Aimer::mpc_aim(
   double yaw, pitch;
 
   bool angle_changed =
-    std::abs(last_yaw_ - yaw) > 5 / 57.3 || std::abs(last_pitch_ - pitch) > 5 / 57.3;
+    std::abs(last_yaw_ - yaw) > 15 / 57.3 || std::abs(last_pitch_ - pitch) > 15 / 57.3;
   if (get_send_angle(target, future, bullet_speed, to_now, yaw, pitch)) {
     plan.yaw = yaw;
     plan.pitch = -pitch;  //世界坐标系下的pitch向上为负
@@ -96,7 +96,7 @@ auto_aim::Plan Aimer::mpc_aim(
       mistake_count_ = 0;
       plan.control = true;
       first_in_aimer_ = true;
-    } else if (std::abs(last_yaw_ - yaw) > 5 / 57.3 || std::abs(last_pitch_ - pitch) > 5 / 57.3) {
+    } else if (std::abs(last_yaw_ - yaw) > 15 / 57.3 || std::abs(last_pitch_ - pitch) > 15 / 57.3) {
       switch_fanblade_ = true;
       mistake_count_++;
       plan.control = false;
