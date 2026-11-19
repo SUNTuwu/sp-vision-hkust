@@ -151,9 +151,25 @@ private:
       Command out;
       out.header.stamp = now();
       out.header.frame_id = "main_gimbal_link";
-      out.forced_main_yaw_target =
-        (cmd.control && std::isfinite(cmd.yaw)) ? static_cast<float>(cmd.yaw)
-                                            : std::numeric_limits<float>::quiet_NaN();
+      // Keep the main gimbal on the rune centre; the small gimbal tracks the
+      // rotating petal. Tracking the petal with the main yaw makes it chase and
+      // prevents the barrel alignment check from ever passing.
+      double forced_main = std::numeric_limits<double>::quiet_NaN();
+      if (!target_->is_unsolve()) {
+        const auto centre = target_->point_buff2world(Eigen::Vector3d(0, 0, 0));
+        if (centre.allFinite()) {
+          const double bearing = std::atan2(centre.y(), centre.x());
+          if (!std::isfinite(filtered_main_yaw_)) {
+            filtered_main_yaw_ = bearing;
+          } else {
+            const double delta = std::atan2(std::sin(bearing - filtered_main_yaw_),
+                                            std::cos(bearing - filtered_main_yaw_));
+            filtered_main_yaw_ += 0.2 * delta;
+          }
+          forced_main = filtered_main_yaw_;
+        }
+      }
+      out.forced_main_yaw_target = static_cast<float>(forced_main);
       out.target_yaw = motors[0];
       out.target_pitch = motors[1];
       out.main_target_yaw = 0;
@@ -200,6 +216,7 @@ private:
   int64_t last_stamp_ = -1, last_draw_ = 0;
   bool active_ = false;
   TimePoint last_arrival_;
+  double filtered_main_yaw_ = std::numeric_limits<double>::quiet_NaN();
 };
 
 int main(int argc, char ** argv)
