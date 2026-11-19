@@ -23,6 +23,13 @@ public:
 
   void set_R_gimbal2world(const Eigen::Quaterniond & q);
 
+  // Simulation supplies the actual camera mount from TF (small-gimbal yaw/pitch).
+  void set_camera_extrinsics(const Eigen::Matrix3d & R, const Eigen::Vector3d & t)
+  {
+    R_camera2gimbal_ = R;
+    t_camera2gimbal_ = t;
+  }
+
   void solve(std::optional<PowerRune> & ps) const;
 
   // 调试用

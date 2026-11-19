@@ -1,9 +1,10 @@
 """Use live camera calibration; never reuse hardware intrinsics in simulation."""
-import sys,time,pathlib,yaml,rclpy,math
+import os,sys,time,pathlib,yaml,rclpy,math
 from sensor_msgs.msg import CameraInfo
 from rclpy.qos import qos_profile_sensor_data
 root=pathlib.Path(__file__).resolve().parents[1]
-config=yaml.safe_load((root/'configs/sentry.yaml').read_text())
+profile=os.environ.get('SP_PROFILE','sentry.yaml')
+config=yaml.safe_load((root/'configs'/profile).read_text())
 # Image age already uses ROS simulation time in sentry_sim; only add future delay.
 timing=yaml.safe_load((root/'configs/sim_timing.yaml').read_text())
 for key in ('high_speed_delay_time','low_speed_delay_time'):
