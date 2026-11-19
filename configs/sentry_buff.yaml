@@ -115,3 +115,5 @@ fire_gap_time: 0.20
 predict_time: 0.05
 yaw_offset: 0
 pitch_offset: 0
+
+rune_position: [0.0, 0.0]

@@ -4,6 +4,7 @@
 #include <shm_msgs/msg/image2m.hpp>
 #include <sensor_msgs/msg/compressed_image.hpp>
 #include <sensor_msgs/msg/imu.hpp>
+#include <nav_msgs/msg/odometry.hpp>
 #include <auto_aim_interfaces/msg/sentry_gimbal_command.hpp>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
@@ -48,6 +49,24 @@ public:
       throw std::runtime_error("Simulation frontend requires use_sim_time=true");
     config_ = declare_parameter<std::string>("config", "configs/sentry_buff.yaml");
     speed_ = declare_parameter<double>("bullet_speed", 24.0);
+    try {
+      auto yaml = YAML::LoadFile(config_);
+      if (yaml["rune_position"]) {
+        rune_x_ = yaml["rune_position"][0].as<double>();
+        rune_y_ = yaml["rune_position"][1].as<double>();
+      }
+    } catch (const std::exception &) {
+      rune_x_ = 0.0;
+      rune_y_ = 0.0;
+    }
+    odom_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+      "/sim/ground_truth/odom", 10, [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {
+        std::lock_guard<std::mutex> lock(odom_mutex_);
+        robot_x_ = m->pose.pose.position.x;
+        robot_y_ = m->pose.pose.position.y;
+        odom_arrival_ = std::chrono::steady_clock::now();
+        have_odom_ = true;
+      });
     detector_ = std::make_unique<auto_buff::Buff_Detector>(config_);
     solver_ = std::make_unique<auto_buff::Solver>(config_);
     target_ = std::make_unique<auto_buff::BigTarget>();
@@ -151,20 +170,20 @@ private:
       Command out;
       out.header.stamp = now();
       out.header.frame_id = "main_gimbal_link";
-      // Keep the main gimbal on the rune centre; the small gimbal tracks the
-      // rotating petal. Tracking the petal with the main yaw makes it chase and
-      // prevents the barrel alignment check from ever passing.
+      // The rune is a fixed field device: point the main gimbal at its known
+      // map position and let the detected petal drive only the small gimbal.
       double forced_main = std::numeric_limits<double>::quiet_NaN();
-      if (!target_->is_unsolve()) {
-        const auto centre = target_->point_buff2world(Eigen::Vector3d(0, 0, 0));
-        if (centre.allFinite()) {
-          const double bearing = std::atan2(centre.y(), centre.x());
+      {
+        std::lock_guard<std::mutex> lock(odom_mutex_);
+        if (have_odom_ && std::chrono::steady_clock::now() - odom_arrival_ <
+                            std::chrono::milliseconds(500)) {
+          const double bearing = std::atan2(rune_y_ - robot_y_, rune_x_ - robot_x_);
           if (!std::isfinite(filtered_main_yaw_)) {
             filtered_main_yaw_ = bearing;
           } else {
             const double delta = std::atan2(std::sin(bearing - filtered_main_yaw_),
                                             std::cos(bearing - filtered_main_yaw_));
-            filtered_main_yaw_ += 0.2 * delta;
+            filtered_main_yaw_ += 0.25 * delta;
           }
           forced_main = filtered_main_yaw_;
         }
@@ -217,6 +236,12 @@ private:
   bool active_ = false;
   TimePoint last_arrival_;
   double filtered_main_yaw_ = std::numeric_limits<double>::quiet_NaN();
+  double rune_x_ = 0.0, rune_y_ = 0.0;
+  double robot_x_ = 0.0, robot_y_ = 0.0;
+  std::mutex odom_mutex_;
+  TimePoint odom_arrival_;
+  bool have_odom_ = false;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
 };
 
 int main(int argc, char ** argv)
