@@ -36,7 +36,7 @@ io::Command Aimer::aim(
   double yaw, pitch;
 
   bool angle_changed =
-    std::abs(last_yaw_ - yaw) > 15 / 57.3 || std::abs(last_pitch_ - pitch) > 15 / 57.3;
+    std::abs(last_yaw_ - yaw) > 5 / 57.3 || std::abs(last_pitch_ - pitch) > 5 / 57.3;
   if (get_send_angle(target, future, bullet_speed, to_now, yaw, pitch)) {
     command.yaw = yaw;
     command.pitch = -pitch;  //世界坐标系下的pitch向上为负
@@ -44,7 +44,7 @@ io::Command Aimer::aim(
       switch_fanblade_ = true;
       mistake_count_ = 0;
       command.control = true;
-    } else if (std::abs(last_yaw_ - yaw) > 15 / 57.3 || std::abs(last_pitch_ - pitch) > 15 / 57.3) {
+    } else if (std::abs(last_yaw_ - yaw) > 5 / 57.3 || std::abs(last_pitch_ - pitch) > 5 / 57.3) {
       switch_fanblade_ = true;
       mistake_count_++;
       command.control = false;
@@ -89,7 +89,7 @@ auto_aim::Plan Aimer::mpc_aim(
   double yaw, pitch;
 
   bool angle_changed =
-    std::abs(last_yaw_ - yaw) > 15 / 57.3 || std::abs(last_pitch_ - pitch) > 15 / 57.3;
+    std::abs(last_yaw_ - yaw) > 5 / 57.3 || std::abs(last_pitch_ - pitch) > 5 / 57.3;
   if (get_send_angle(target, future, bullet_speed, to_now, yaw, pitch)) {
     plan.yaw = yaw;
     plan.pitch = -pitch;  //世界坐标系下的pitch向上为负
@@ -98,7 +98,7 @@ auto_aim::Plan Aimer::mpc_aim(
       mistake_count_ = 0;
       plan.control = true;
       first_in_aimer_ = true;
-    } else if (std::abs(last_yaw_ - yaw) > 15 / 57.3 || std::abs(last_pitch_ - pitch) > 15 / 57.3) {
+    } else if (std::abs(last_yaw_ - yaw) > 5 / 57.3 || std::abs(last_pitch_ - pitch) > 5 / 57.3) {
       switch_fanblade_ = true;
       mistake_count_++;
       plan.control = false;
@@ -189,7 +189,7 @@ bool Aimer::get_send_angle(
 
   // 计算时间误差
   auto time_error = trajectory1.fly_time - trajectory0.fly_time;
-  if (std::abs(time_error) > 0.05) {  // 如果时间误差过大，返回未命中结果
+  if (std::abs(time_error) > 0.01) {  // 如果时间误差过大，返回未命中结果
     tools::logger()->debug("[Aimer] Large time error: {:.3f}", time_error);
     return false;
   }
