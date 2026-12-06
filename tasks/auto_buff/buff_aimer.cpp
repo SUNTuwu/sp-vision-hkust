@@ -19,7 +19,8 @@ Aimer::Aimer(const std::string & config_path)
 
 io::Command Aimer::aim(
   auto_buff::Target & target, std::chrono::steady_clock::time_point & timestamp,
-  double bullet_speed, bool to_now)
+  double bullet_speed, bool to_now,
+  std::optional<std::chrono::steady_clock::time_point> processing_time)
 {
   io::Command command = {false, false, 0, 0};
   if (target.is_unsolve()) return command;
@@ -27,7 +28,8 @@ io::Command Aimer::aim(
   // 如果子弹速度小于10，将其设为24
   if (bullet_speed < 10) bullet_speed = 24;
 
-  auto now = std::chrono::steady_clock::now();
+  auto now = processing_time.value_or(std::chrono::steady_clock::now());
+  if (now < last_fire_t_) last_fire_t_ = now;
 
   auto detect_now_gap = tools::delta_time(now, timestamp);
   auto future = to_now ? (detect_now_gap + predict_time_) : 0.1 + predict_time_;

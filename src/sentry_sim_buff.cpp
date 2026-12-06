@@ -10,6 +10,9 @@
 #include <tf2_ros/transform_listener.h>
 #include <yaml-cpp/yaml.h>
 #include <limits>
+#include <std_msgs/msg/u_int8.hpp>
+#include <std_msgs/msg/int32.hpp>
+#include <std_msgs/msg/bool.hpp>
 #include <mutex>
 
 #include <Eigen/Geometry>
@@ -91,12 +94,23 @@ public:
     sub_ = create_subscription<shm_msgs::msg::Image2m>(
       "/camera/image_raw", rclcpp::SensorDataQoS().keep_last(1),
       [this](shm_msgs::msg::Image2m::ConstSharedPtr msg) { receive(msg); });
+    aim_sub_ = create_subscription<std_msgs::msg::Bool>("/sim/auto_aim/enabled", 10,
+      [this](std_msgs::msg::Bool::ConstSharedPtr msg) {
+        auto_aim_enabled_ = msg->data;
+        if (!auto_aim_enabled_) idle();
+      });
     watchdog_ = create_wall_timer(std::chrono::milliseconds(100), [this] {
       if (active_ && std::chrono::steady_clock::now() - last_arrival_ > std::chrono::milliseconds(500)) {
         idle();
         active_ = false;
       }
     });
+    mode_sub_ = create_subscription<std_msgs::msg::Int32>(
+      "/sim/cv_mode", 10,
+      [this](std_msgs::msg::Int32::ConstSharedPtr msg) {
+        enabled_ = msg->data == 2;
+        if (!enabled_) { idle(); filtered_main_yaw_ = std::numeric_limits<double>::quiet_NaN(); }
+      });
     RCLCPP_INFO(get_logger(), "SP buff simulation frontend started");
   }
 
@@ -111,6 +125,7 @@ private:
 
   void receive(shm_msgs::msg::Image2m::ConstSharedPtr msg)
   {
+    if (!enabled_ || !auto_aim_enabled_) return;
     const auto stamp = rclcpp::Time(msg->header.stamp);
     const auto ns = stamp.nanoseconds();
     if (last_stamp_ >= 0 && ns < last_stamp_) {
@@ -158,7 +173,7 @@ private:
       auto t = algorithm_time(ns);
       target_->get_target(power, t);
       auto target_copy = *target_;
-      auto cmd = aimer_->aim(target_copy, t, speed_, true);
+      auto cmd = aimer_->aim(target_copy, t, speed_, true, algorithm_time(now().nanoseconds()));
 
       const Eigen::Matrix3d world_from_barrel = world_from_main * rotation(barrel);
       const auto motors = io::motor_angles(world_from_main * rotation(mount), cmd.yaw, cmd.pitch);
@@ -216,6 +231,10 @@ private:
     }
   }
 
+  bool auto_aim_enabled_ = true;
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr aim_sub_;
+  bool enabled_ = false;
+  rclcpp::Subscription<std_msgs::msg::Int32>::SharedPtr mode_sub_;
   std::string config_;
   double speed_;
   io::AttitudeHistory imu_history_;

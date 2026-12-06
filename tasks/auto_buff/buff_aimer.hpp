@@ -5,6 +5,7 @@
 
 #include <Eigen/Dense>
 #include <chrono>
+#include <optional>
 #include <cmath>
 #include <vector>
 
@@ -23,7 +24,8 @@ public:
 
   io::Command aim(
     Target & target, std::chrono::steady_clock::time_point & timestamp, double bullet_speed,
-    bool to_now = true);
+    bool to_now = true,
+    std::optional<std::chrono::steady_clock::time_point> processing_time = std::nullopt);
 
   auto_aim::Plan mpc_aim(
     Target & target, std::chrono::steady_clock::time_point & timestamp, io::GimbalState gs,

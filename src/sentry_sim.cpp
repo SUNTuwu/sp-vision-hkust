@@ -10,6 +10,8 @@
 #include <mutex>
 #include <sensor_msgs/msg/imu.hpp>
 #include <std_msgs/msg/u_int8.hpp>
+#include <std_msgs/msg/int32.hpp>
+#include <std_msgs/msg/bool.hpp>
 #include <geometry_msgs/msg/quaternion_stamped.hpp>
 #include "io/sim_attitude.hpp"
 #include "tasks/auto_aim/detector.hpp"
@@ -60,6 +62,16 @@ class SimVision : public rclcpp::Node {
     pub_=create_publisher<Command>("/serial_driver/sentry_gimbal_command",10);
     drawer_=create_publisher<sensor_msgs::msg::CompressedImage>("/armor_detector/armor_final/compressed",rclcpp::SensorDataQoS().keep_last(1));
     sub_=create_subscription<shm_msgs::msg::Image2m>("/camera/image_raw",rclcpp::SensorDataQoS().keep_last(1),[this](shm_msgs::msg::Image2m::ConstSharedPtr msg){receive(msg);});
+    mode_sub_=create_subscription<std_msgs::msg::Int32>("/sim/cv_mode",10,
+      [this](std_msgs::msg::Int32::ConstSharedPtr msg) {
+        enabled_=msg->data==0;
+        if(!enabled_) { idle(); reset_tracker(); }
+      });
+    aim_sub_ = create_subscription<std_msgs::msg::Bool>("/sim/auto_aim/enabled", 10,
+      [this](std_msgs::msg::Bool::ConstSharedPtr msg) {
+        auto_aim_enabled_ = msg->data;
+        if (!auto_aim_enabled_) idle();
+      });
     watchdog_=create_wall_timer(std::chrono::milliseconds(100),[this]{
       if (active_ && std::chrono::steady_clock::now()-last_arrival_>std::chrono::milliseconds(500)) { idle(); active_=false; }
     });
@@ -75,6 +87,7 @@ class SimVision : public rclcpp::Node {
     Command c; c.header.stamp=now(); c.forced_main_yaw_target=std::numeric_limits<float>::quiet_NaN();pub_->publish(c);
   }
   void receive(shm_msgs::msg::Image2m::ConstSharedPtr msg) {
+    if(!enabled_ || !auto_aim_enabled_) return;
     const auto stamp=rclcpp::Time(msg->header.stamp); const auto ns=stamp.nanoseconds();
     if (last_stamp_>=0 && ns<last_stamp_) { reset_tracker(); last_draw_=0; }
     if (ns==last_stamp_) return;
@@ -130,6 +143,10 @@ class SimVision : public rclcpp::Node {
       RCLCPP_INFO_THROTTLE(get_logger(),*get_clock(),2000,"armors=%zu targets=%zu state=%s shoot_mode=%u stamp=%.3f",armors.size(),targets.size(),tracker_->state().c_str(),out.shoot_mode,stamp.seconds());
     } catch(const std::exception & e) { idle();RCLCPP_WARN_THROTTLE(get_logger(),*get_clock(),2000,"Frame skipped: %s",e.what()); }
   }
+  bool auto_aim_enabled_ = true;
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr aim_sub_;
+  bool enabled_=true;
+  rclcpp::Subscription<std_msgs::msg::Int32>::SharedPtr mode_sub_;
   uint8_t enemy_color_=0;
   rclcpp::Subscription<std_msgs::msg::UInt8>::SharedPtr color_sub_;
   io::AttitudeHistory imu_history_;std::mutex imu_mutex_;
